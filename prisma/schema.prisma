@@ -1,0 +1,182 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String?
+  name      String?
+  role      UserRole @default(USER)
+  verified  Boolean  @default(false) // For email verification
+  verificationToken String?         // For email verification
+  verificationTokenExpires DateTime? // Token expiration
+  verificationAttempts Int @default(0) // Track verification attempts
+  lastVerificationAttempt DateTime? // Rate limiting for verification
+  emailVerifiedAt DateTime? // When email was verified
+  resetToken String?                // For password reset
+  resetTokenExpires DateTime?       // Password reset token expiration
+  clerkId   String?   @unique // Clerk user ID for sync
+  imageUrl  String?
+  firstName String?
+  lastName  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions          Session[]
+  orders            Order[]
+  readingProgresses ReadingProgress[] // ✅ add this
+  highlights        Highlight[] // ✅ add this
+  notes             Note[] // ✅ add this
+  wishlistItems     WishlistItem[] // ✅ add this
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expires   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  userId    String
+  total     Float
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Book {
+  id            String   @id @default(cuid())
+  title         String
+  author        String
+  price         Float
+  category      String
+  image         String?
+  releaseStatus String   @default("available")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  contents          BookContent[]
+  highlights        Highlight[] // ✅ already exists
+  notes             Note[] // ✅ already exists
+  readingProgresses ReadingProgress[] // ✅ add this
+  wishlistItems     WishlistItem[] // ✅ add this
+}
+
+model BookContent {
+  id     String @id @default(cuid())
+  bookId String
+  page   Int
+  text   String
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model ReadingProgress {
+  id     String @id @default(cuid())
+  userId String
+  bookId String
+  page   Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model Highlight {
+  id     String @id @default(cuid())
+  userId String
+  bookId String
+  page   Int
+  text   String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model Note {
+  id     String @id @default(cuid())
+  userId String
+  bookId String
+  page   Int
+  text   String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+enum StrategicCategory {
+  GEOPOLITICS
+  CYBERSECURITY
+  MILITARY_STRATEGY
+  ECONOMIC_INTELLIGENCE
+}
+
+enum StudyStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model StrategicStudy {
+  id          String            @id @default(cuid())
+  title       String
+  description String
+  category    StrategicCategory
+  status      StudyStatus       @default(DRAFT)
+  icon        String?           // Icon name for the study
+  color       String?           // Color scheme for the study
+  content     String?           // Full content/details
+  pdfFileName String?           // PDF file name
+  pdfFilePath String?           // PDF file path
+  pdfFileSize Int?              // PDF file size in bytes
+  featured    Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  // Relations
+  requests StrategicRequest[]
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  bookId    String
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, bookId]) // Prevent duplicate wishlist items
+}
+
+model StrategicRequest {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  request   String
+  status    String   @default("pending") // pending, in_progress, completed, cancelled
+  priority  String   @default("normal") // low, normal, high, urgent
+  studyId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  study StrategicStudy? @relation(fields: [studyId], references: [id])
+}
